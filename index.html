@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1628" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>315 Accountability Tracker</title>
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<link rel="stylesheet" href="./styles.css" />
+<script src="./vendor/supabase.min.js"></script>
+<script src="./vendor/xlsx.bundle.js"></script>
+<script src="./config.js"></script>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<section id="view-boot" class="view">
+  <div class="boot-snake" id="boot-snake"></div>
+  <h1 style="color:#f5c04a">315 Accountability Tracker</h1>
+  <p class="muted">Loading…</p>
+</section>
+<section id="view-login" class="view hidden">
+  <div class="login-card">
+    <img src="./icon-192.png" alt="" class="login-logo" />
+    <h1>315 Accountability Tracker</h1>
+    <p class="muted">Delta Flight is the best</p>
+    <p id="login-invite" class="invite-note hidden"></p>
+    <label class="field">
+      <span>Username</span>
+      <input id="login-username" type="text" autocomplete="username" placeholder="Your username" />
+    </label>
+    <label class="field">
+      <span>Password</span>
+      <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter password" />
+    </label>
+    <p id="login-error" class="error hidden"></p>
+    <button id="login-btn" class="btn primary big">Sign in</button>
+    <p class="muted tiny" style="margin-top:14px">Build <span id="login-ver"></span></p>
+  </div>
+</section>
+
+<!-- ================= APP ================= -->
+<section id="view-app" class="view hidden">
+  <header class="app-header">
+    <div>
+      <div class="app-title">Accountability</div>
+      <div id="hdr-date" class="app-date"></div>
+      <span id="offline-badge" class="hidden">📡 Offline</span>
+    </div>
+    <div class="hdr-right">
+      <div class="user-wrap">
+        <span id="hdr-user" class="user-chip" role="button" tabindex="0" aria-label="Account menu"></span>
+        <div id="user-menu" class="user-menu hidden">
+          <button id="user-menu-view" class="user-menu-item">💻 Computer view</button>
+          <button id="user-menu-download" class="user-menu-item">⬇ Download app</button>
+          <button id="user-menu-pw" class="user-menu-item">🔑 Change password</button>
+          <button id="user-menu-help" class="user-menu-item">📖 User Guide</button>
+          <button id="user-menu-signout" class="user-menu-item">🚪 Sign out</button>
+        </div>
+      </div>
+      <span id="live-dot" class="live-dot" title="Live sync"></span>
+    </div>
+  </header>
+
+  <main id="main-scroll">
+    <!-- ACCOUNTABILITY TAB -->
+    <div id="pane-account" class="pane">
+      <div class="stats-row" id="stats-row">
+        <div class="stat ok"><div class="stat-num" id="stat-ok">0</div><div class="stat-lbl">Accounted</div></div>
+        <div class="stat bad clickable" data-stat="missing" role="button" tabindex="0" title="Show only missing"><div class="stat-num" id="stat-missing">0</div><div class="stat-lbl">Missing</div></div>
+        <div class="stat info clickable" data-stat="late" role="button" tabindex="0" title="Show only late"><div class="stat-num" id="stat-late">0</div><div class="stat-lbl">Late</div></div>
+        <div class="stat warn clickable" data-stat="excused" role="button" tabindex="0" title="Show only excused"><div class="stat-num" id="stat-excused">0</div><div class="stat-lbl">Excused</div></div>
+      </div>
+      <p class="muted tiny" id="stats-scope" style="margin:-6px 0 8px"></p>
+
+      <div class="toolbar row" id="filter-row">
+        <select id="building-filter" aria-label="Filter by building">
+          <option value="">🏢 All buildings</option>
+        </select>
+        <select id="flight-filter" aria-label="Filter by flight">
+          <option value="">✈️ All flights</option>
+          <option value="Alpha">🐶 Alpha</option>
+          <option value="Bravo">🦆 Bravo</option>
+          <option value="Charlie">🐐 Charlie</option>
+          <option value="Delta">🐬 Delta</option>
+          <option value="__none">Unassigned</option>
+        </select>
+        <select id="phase-filter" aria-label="Filter by phase"></select>
+      </div>
+      <div id="phase-deadlines" class="deadline-banner"></div>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="🔍 Search name or room…" autocomplete="off" />
+      </div>
+      <div class="toolbar row keep-row">
+        <button id="btn-remaining" class="btn chip">🔴 Missing only</button>
+        <button id="btn-save-session" class="btn chip">Save session</button>
+        <button id="btn-reset-session" class="btn chip">🧹 Reset</button>
+        <button class="help-q" data-help="checkin" title="Help">?</button>
+      </div>
+
+      <div id="roster-wrap"><div id="roster"></div><div id="roster-checked" class="hidden"></div></div>
+    </div>
+
+    <!-- HISTORY TAB -->
+    <div id="pane-history" class="pane hidden">
+      <h2 class="pane-title">Accountability history <button class="help-q" data-help="history" title="Help">?</button></h2>
+      <div class="scorecard" id="scorecard">
+        <div class="sc-head">
+          <span class="sc-title">🏆 Weekly Scorecard</span>
+          <span class="sc-week">
+            <button id="sc-prev" class="sc-arrow" title="Previous week">‹</button>
+            <span id="sc-weeklbl">…</span>
+            <button id="sc-next" class="sc-arrow" title="Next week">›</button>
+          </span>
+        </div>
+        <div id="sc-rows"></div>
+      </div>
+      <div class="toolbar row nowrap hist-controls" style="align-items:center">
+        <button id="hist-export-pdf" class="btn chip">📄 Export PDF</button>
+        <button id="hist-export-xlsx" class="btn chip">📊 Export Excel</button>
+        <input id="hist-from" type="date" class="date-sm" aria-label="From date" />
+        <input id="hist-to" type="date" class="date-sm" aria-label="To date" />
+        <button id="hist-range-clear" class="btn chip tiny hidden" title="Clear date filter">✕</button>
+      </div>
+      <div id="history-list"></div>
+    </div>
+
+    <!-- ADMIN TAB -->
+    <div id="pane-admin" class="pane hidden">
+      <h2 class="pane-title">Admin</h2>
+
+      <details class="card" id="admin-sec-leaders">
+        <summary>👥 Leaders & roles <span class="muted" id="admin-leader-count"></span> <button class="help-q" data-help="leaders" title="Help">?</button></summary>
+        <div class="card-body">
+          <details class="card" id="add-leader-box" style="margin-bottom:12px"><summary><h3 style="display:inline">➕ Add new leader</h3></summary><div class="card-body">
+            <div class="row gap wrap">
+              <label class="field grow"><span>Role</span>
+                <select id="nl-role">
+                  <option value="mtl">🔵 MTL</option>
+                  <option value="red">🔴 Red Rope</option>
+                  <option value="yellow">🟡 Yellow Rope</option>
+                  <option value="green">🟢 Green Rope</option>
+                  <option value="ojit">🟠 OJIT</option>
+                </select>
+              </label>
+              <label class="field grow"><span>Name</span>
+                <div class="combo-wrap"><input id="nl-name" autocomplete="off" placeholder="Type a name…" />
+                <div id="nl-name-results" class="combo-list hidden"></div></div>
+              </label>
+              <label class="field"><span>Username</span>
+                <input id="nl-username" autocomplete="off" placeholder="auto" spellcheck="false" />
+              </label>
+            </div>
+            <p class="muted tiny">Pick a name from the roster dropdown, or type a new name. Username auto-fills — edit it if you like. They'll sign in with the temp password.</p>
+            <button id="nl-add" class="btn primary">Add leader</button>
+            <p id="nl-error" class="error hidden"></p>
+          </div></details>
+          <div id="admin-leaders"></div>
+          <div class="row gap" style="margin-top:8px">
+            <button id="admin-sync-roster" class="btn small">➕ Add all leaders to roster</button>
+          </div>
+          <p class="muted tiny">New leaders get the temp password — share it with them directly. They can change it from the user menu.</p>
+        </div>
+      </details>
+
+      <details class="card" id="admin-sec-roster">
+        <summary>🏠 Roster <span class="muted" id="admin-roster-count"></span> <button class="help-q" data-help="roster" title="Help">?</button></summary>
+        <div class="card-body">
+          <div class="row gap">
+            <input id="roster-name" placeholder="Last, First" class="grow" />
+            <select id="roster-flight" aria-label="Flight">
+              <option value="">— flight —</option>
+              <option value="Alpha">Alpha</option>
+              <option value="Bravo">Bravo</option>
+              <option value="Charlie">Charlie</option>
+              <option value="Delta">Delta</option>
+            </select>
+            <button id="roster-add" class="btn small">Add</button>
+          </div>
+          <div class="row gap">
+            <select id="roster-bldg" aria-label="Building"></select>
+            <input id="roster-room" placeholder="Room" inputmode="numeric" />
+          </div>
+          <div class="row gap">
+            <button id="roster-export" class="btn chip">⬇ Export Excel</button>
+            <label class="btn chip file">⬆ Import<input id="roster-import" type="file" accept=".xlsx,.xls,.csv" hidden /></label>
+          </div>
+          <div id="admin-roster"></div>
+        </div>
+      </details>
+
+      <details class="card" id="admin-sec-locs">
+        <summary>📍 Locations <span class="muted" id="admin-loc-count"></span> <button class="help-q" data-help="locations" title="Help">?</button></summary>
+        <div class="card-body">
+          <div class="row gap">
+            <input id="loc-new" placeholder="New location (e.g. 240)" class="grow" />
+            <button id="loc-add" class="btn small">Add</button>
+          </div>
+          <div id="admin-locations"></div>
+          <p class="muted tiny">Locations feed the GI party building dropdown. Disabling hides it and moves its airmen to Unassigned. Removing deletes it for good.</p>
+        </div>
+      </details>
+
+      <details class="card" id="admin-sec-mail">
+        <summary>📧 Session email reports <button class="help-q" data-help="mail" title="Help">?</button></summary>
+        <div class="card-body">
+          <div class="weekend-highlight">
+            <span class="info-title">📧 Session reports</span>
+            When a session is saved, the report is emailed to everyone listed below, with Excel and PDF copies attached. Just add each leader's email address — nothing for them to sign up for.
+          </div>
+          <div class="weekend-highlight">
+            <span class="info-title">📅 Monday Mayhem Report</span>
+            Tracks anyone who missed their phase check-in over the weekend, auto-emailed Monday ~7 AM.
+          </div>
+          <div class="weekend-highlight">
+            <span class="info-title">📋 341 Digest</span>
+            All the 341s written in the last day, auto-emailed every morning ~7 AM. Only sent when there's at least one.
+          </div>
+          <div class="row gap">
+            <input id="report-target-label" placeholder="Label (e.g. Smith)" class="grow" autocomplete="off" />
+          </div>
+          <div class="row gap" style="margin-top:6px">
+            <input id="report-target-email" placeholder="Their email address" class="grow" autocomplete="off" inputmode="email" />
+            <button id="report-target-add" class="btn small">Add</button>
+          </div>
+          <div id="report-target-list"></div>
+          <div class="row gap" style="margin-top:8px">
+            <label class="row gap"><input type="checkbox" id="report-email-on" style="width:auto" /> Auto-send on save</label>
+          </div>
+          <p class="muted tiny" id="report-email-status"></p>
+          <div id="report-deliveries" style="margin-top:8px"></div>
+        </div>
+      </details>
+
+      <details class="card" id="admin-sec-log">
+        <summary>🧾 Edit log <span class="muted">(who changed what)</span> <button class="help-q" data-help="log" title="Help">?</button></summary>
+        <div class="card-body">
+          <div class="row gap">
+            <select id="audit-filter"><option value="">All leaders</option></select>
+          </div>
+          <div class="row gap wrap" style="margin-top:8px">
+            <button id="audit-export-all" class="btn small">⬇ Export all (Excel)</button>
+          </div>
+          <div class="row gap nowrap" style="margin-top:8px;align-items:center">
+            <input id="audit-from" type="date" aria-label="From date" class="date-sm" />
+            <input id="audit-to" type="date" aria-label="To date" class="date-sm" />
+            <button id="audit-export-range" class="btn small">⬇ Export range</button>
+          </div>
+          <div id="audit-list"></div>
+        </div>
+      </details>
+
+      <details class="card" id="admin-sec-settings">
+        <summary>⚙️ Settings <button class="help-q" data-help="settings" title="Help">?</button></summary>
+        <div class="card-body">
+          <div class="card"><div class="card-body">
+            <h3>Change your password</h3>
+            <label class="field"><span>Current password</span><input id="set-cur" type="password" /></label>
+            <label class="field"><span>New password</span><input id="set-new1" type="password" autocomplete="new-password" /></label>
+            <p class="muted tiny">Password rules: 8+ characters, one CAPITAL letter, one special symbol (e.g. !@#).</p>
+            <label class="field"><span>Confirm new password</span><input id="set-new2" type="password" autocomplete="new-password" /></label>
+            <p id="set-error" class="error hidden"></p>
+            <button id="set-save" class="btn primary">Save new password</button>
+          </div></div>
+
+          <div class="card"><div class="card-body">
+            <h3>🏠 Housing</h3>
+            <p class="muted tiny">Show building/room info on check-in, roster, and exports. Turn off if housing isn't tracked.</p>
+            <div class="seg-row" role="group" aria-label="Show housing">
+              <button id="housing-on" class="btn chip seg on">Show</button>
+              <button id="housing-off" class="btn chip seg">Hide</button>
+            </div>
+          </div></div>
+
+          <div class="card"><div class="card-body">
+            <h3>🎓 Graduation date</h3>
+            <p class="muted tiny">Track grad dates on the roster. When an airman's grad date arrives, they auto-flag for removal approval.</p>
+            <div class="seg-row" role="group" aria-label="Track grad dates">
+              <button id="graddate-on" class="btn chip seg on">Track</button>
+              <button id="graddate-off" class="btn chip seg">Don't track</button>
+            </div>
+          </div></div>
+
+          <div class="card" id="backup-card"><div class="card-body">
+            <h3>💾 Backup <span class="muted tiny" id="backup-ver"></span></h3>
+            <p class="muted tiny">Download the full backup zip (website, database scripts, edge functions, docs, logins) from private storage. Only owner/MTL can access this.</p>
+            <button id="dl-backup" class="btn primary">⬇ Download backup</button>
+            <p id="dl-backup-error" class="error hidden"></p>
+          </div></div>
+
+          <div class="card"><div class="card-body">
+            <h3>Temp password</h3>
+            <p class="muted tiny">Used when resetting a leader to the temp password. The current value is never shown.</p>
+            <label class="field"><span>New temp password</span><input id="set-temppw" type="password" autocomplete="new-password" placeholder="8+ chars, 1 capital, 1 symbol" /></label>
+            <p id="set-temppw-error" class="error hidden"></p>
+            <button id="set-temppw-save" class="btn primary">Set temp password</button>
+          </div></div>
+          <div class="card" id="sched-mail-box"><div class="card-body">
+            <h3>⏰ Scheduled emails</h3>
+            <p class="muted tiny">The Monday Mayhem and 341 digest emails run on timers in the database. Paste each key once (same value saved as the edge-function secret), then the timers just work.</p>
+            <div id="sched-mail-status"><p class="muted tiny">Loading…</p></div>
+            <label class="field"><span>Monday Mayhem key (WEEKEND_KEY)</span><input id="sched-key-weekend" type="password" autocomplete="off" placeholder="paste key, then Save" /></label>
+            <label class="field"><span>341 digest key (DIGEST341_KEY)</span><input id="sched-key-digest" type="password" autocomplete="off" placeholder="paste key, then Save" /></label>
+            <p id="sched-key-error" class="error hidden"></p>
+            <button id="sched-key-save" class="btn primary">Save keys</button>
+          </div></div>
+          <div class="card"><div class="card-body">
+            <h3>Session</h3>
+            <p class="muted">Signed in as <b id="set-who"></b></p>
+            <p class="muted tiny">App build <b id="build-ver"></b></p>
+            <button id="btn-signout" class="btn">Sign out</button>
+          </div></div>
+        </div>
+      </details>
+    </div>
+
+    <!-- 341 TAB -->
+    <div id="pane-341" class="pane hidden">
+      <h2 class="pane-title">📋 AETC Form 341 <button class="help-q" data-help="f341" title="Help">?</button></h2>
+
+      <div class="f341-paper">
+        <div class="f341-title">AETC FORM 341<br><span>EXCELLENCE / DISCREPANCY REPORT</span></div>
+        <div class="f341-grid">
+          <div class="f341-cell combo-wrap"><label>LAST NAME</label><input id="f341-last" autocomplete="off" placeholder="Type to search roster…"><div id="f341-name-results" class="combo-list hidden"></div></div>
+          <div class="f341-cell"><label>FIRST NAME</label><input id="f341-first"></div>
+          <div class="f341-cell"><label>ORGANIZATION</label><input id="f341-org" value="315th TRS"></div>
+          <div class="f341-cell"><label>CLASS / FLIGHT</label><input id="f341-flight"></div>
+        </div>
+        <div class="f341-kind">
+          <button class="btn chip on" id="f341-kind-disc">Discrepancy</button>
+          <button class="btn chip" id="f341-kind-exc">Excellence</button>
+        </div>
+        <div class="f341-cell f341-big"><label>EXCELLENCE / DISCREPANCY <span class="f341-hint">(be specific)</span></label><textarea id="f341-desc" rows="4" placeholder="Describe what happened…"></textarea></div>
+        <div class="f341-grid3">
+          <div class="f341-cell"><label>TIME</label><input id="f341-time" inputmode="numeric" placeholder="HHMM"></div>
+          <div class="f341-cell"><label>DATE</label><input id="f341-date" type="date"></div>
+          <div class="f341-cell"><label>PLACE</label><input id="f341-place" placeholder="Where?"></div>
+        </div>
+        <div class="f341-grid2">
+          <div class="f341-cell"><label>PRINTED NAME OF REPORTING INDIVIDUAL</label><input id="f341-by"></div>
+          <div class="f341-cell"><label>SIGNATURE</label><input id="f341-sig" placeholder=""></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <button id="f341-save" class="btn primary big">💾 Save 341</button>
+      </div>
+
+      <h3 class="sect">Recent 341s</h3>
+      <div id="f341-recent"></div>
+    </div>
+
+    <!-- AL TAB -->
+    <div id="pane-al" class="pane hidden">
+      <div class="row" style="align-items:center">
+        <h2 class="pane-title grow" style="margin:0">🎖️ Airman Leaders</h2>
+        <button id="al-export-btn" class="btn small">📥 Export AL</button>
+        <button id="al-share-btn" class="btn small hidden">📤 Invite AL</button>
+      </div>
+      <div class="row gap al-subtabs" role="tablist">
+        <button id="al-tab-hierarchy" class="btn chip active">Hierarchy</button>
+        <button id="al-tab-schedule" class="btn chip">Weekly schedule</button>
+        <button id="al-tab-removals" class="btn chip">Approve removal <span id="al-removal-count" class="pill hidden" style="background:#facc15;color:#000">0</span></button>
+        <button class="help-q" data-help="al" title="Help">?</button>
+      </div>
+
+      <div id="al-view-hierarchy">
+        <p class="muted tiny" id="al-hierarchy-note"></p>
+        <div id="al-hierarchy"></div>
+      </div>
+
+      <div id="al-view-schedule" class="hidden">
+        <div class="card">
+          <div class="card-body">
+            <div class="row gap wrap">
+              <button id="sched-prev" class="btn small">‹ Prev</button>
+              <button id="sched-today" class="btn small">This week</button>
+              <button id="sched-next" class="btn small">Next ›</button>
+              <strong id="sched-week-label" class="grow"></strong>
+            </div>
+            <div class="row gap wrap" id="sched-edit-buttons">
+              <button id="sched-autogen" class="btn small">🎲 Auto-generate</button>
+              <button id="sched-export-pdf" class="btn small">🖨 PDF</button>
+              <button id="sched-export-img" class="btn small">🖼 Image</button>
+            </div>
+            <p class="muted tiny" id="sched-note"></p>
+          </div>
+        </div>
+        <div id="al-schedule"></div>
+      </div>
+      <div id="al-view-removals" class="hidden">
+        <p class="muted tiny">Airmen flagged for removal. <b>Remove</b> takes them off the roster; <b>Keep</b> clears the flag.</p>
+        <div id="al-removals"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <nav class="bottom-tabs">
+    <button data-pane="pane-account" class="bottom-tab active">✅<span>Check-in</span></button>
+    <button data-pane="pane-history" class="bottom-tab">🕘<span>History</span></button>
+    <button data-pane="pane-341" class="bottom-tab">📋<span>341</span></button>
+    <button data-pane="pane-al" class="bottom-tab">🎖️<span>AL</span></button>
+    <button data-pane="pane-admin" class="bottom-tab hidden" id="bottom-admin">🛠<span>Admin</span></button>
+  </nav>
+</section>
+
+<!-- ================= HELP / GUIDE ================= -->
+<div id="help-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="help-title">📖 How to use this app</h2>
+    <div id="help-body" class="help-body"></div>
+    <button id="help-close" class="btn">Close</button>
+  </div>
+</div>
+
+<!-- ================= PERSON ACTION SHEET ================= -->
+<div id="sheet-backdrop" class="backdrop hidden"></div>
+<div id="person-sheet" class="sheet hidden">
+  <div class="sheet-handle"></div>
+  <h2 id="sheet-name"></h2>
+  <p class="muted" id="sheet-sub"></p>
+  <p class="muted tiny" id="sheet-last"></p>
+  <div class="sheet-btns" id="sheet-mark-btns">
+    <button id="sheet-ok" class="btn status ok big">✅ ACCOUNTED</button>
+    <button id="sheet-late" class="btn status late big">🕒 LATE</button>
+    <button id="sheet-excused" class="btn status warn big">⚠️ EXCUSED / OTHER</button>
+  </div>
+  <div class="sheet-btns hidden" id="sheet-marked-btns">
+    <button id="sheet-current" class="btn status big" disabled>✅ ACCOUNTED</button>
+    <button id="sheet-undo" class="btn big">↩ Undo mark</button>
+  </div>
+  <label class="field"><span>Note (optional)</span><input id="sheet-note" placeholder="e.g. at sick call" /></label>
+  <button id="sheet-stats" class="btn chip">📊 View stats</button>
+  <button id="sheet-remove" class="btn chip danger">🗑️ Request removal</button>
+  <button id="sheet-close" class="btn">Close</button>
+</div>
+
+<!-- ================= EXCUSE REASON MODAL ================= -->
+<div id="excuse-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2>Excused — reason</h2>
+    <p class="muted" id="excuse-sub"></p>
+    <label class="field"><span>Why are they excused? (required)</span><input id="excuse-reason" placeholder="e.g. sick call, dental appointment" autocomplete="off" /></label>
+    <div class="sheet-btns">
+      <button id="excuse-confirm" class="btn primary big">⚠️ Mark excused</button>
+      <button id="excuse-cancel" class="btn big">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= STATS MODAL ================= -->
+<div id="stats-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="stats-name"></h2>
+    <p class="muted" id="stats-sub"></p>
+    <div class="stats-row">
+      <div class="stat ok"><div class="stat-num" id="stats-pct">–</div><div class="stat-lbl">All time</div></div>
+      <div class="stat"><div class="stat-num" id="stats-streak">–</div><div class="stat-lbl">341s</div></div>
+      <div class="stat bad"><div class="stat-num" id="stats-miss">–</div><div class="stat-lbl">Absent</div></div>
+      <div class="stat warn"><div class="stat-num" id="stats-exc">–</div><div class="stat-lbl">Excused</div></div>
+    </div>
+    <div id="stats-dots" class="dots"></div>
+    <p class="muted tiny" id="stats-detail"></p>
+    <button id="stats-pdf" class="btn primary big">📄 Export full history (PDF)</button>
+    <button id="stats-close" class="btn">Close</button>
+  </div>
+</div>
+
+<!-- ================= 341 STATS MODAL ================= -->
+<div id="f341-stats-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="f341-stats-name"></h2>
+    <p class="muted" id="f341-stats-sub"></p>
+    <div class="stats-row">
+      <div class="stat bad"><div class="stat-num" id="f341-stats-disc">–</div><div class="stat-lbl">Discrepancies</div></div>
+      <div class="stat ok"><div class="stat-num" id="f341-stats-exc">–</div><div class="stat-lbl">Excellence</div></div>
+      <div class="stat"><div class="stat-num" id="f341-stats-total">–</div><div class="stat-lbl">Total 341s</div></div>
+    </div>
+    <div id="f341-stats-list"></div>
+    <button id="f341-stats-print" class="btn primary big">🖨️ Print all stats</button>
+    <button id="f341-stats-close" class="btn">Close</button>
+  </div>
+</div>
+
+<!-- ================= 341 VIEW MODAL ================= -->
+<div id="f341-modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="f341-paper">
+      <div class="f341-title">AETC FORM 341<br><span>EXCELLENCE / DISCREPANCY REPORT</span></div>
+      <div class="f341-grid">
+        <div class="f341-cell"><label>LAST NAME</label><div class="f341-val" id="v341-last"></div></div>
+        <div class="f341-cell"><label>FIRST NAME</label><div class="f341-val" id="v341-first"></div></div>
+        <div class="f341-cell"><label>ORGANIZATION</label><div class="f341-val" id="v341-org"></div></div>
+        <div class="f341-cell"><label>CLASS / FLIGHT</label><div class="f341-val" id="v341-flight"></div></div>
+      </div>
+      <div class="f341-cell f341-big"><label id="v341-kind">DISCREPANCY <span class="f341-hint">(be specific)</span></label><div class="f341-val" id="v341-desc"></div></div>
+      <div class="f341-grid3">
+        <div class="f341-cell"><label>TIME</label><div class="f341-val" id="v341-time"></div></div>
+        <div class="f341-cell"><label>DATE</label><div class="f341-val" id="v341-date"></div></div>
+        <div class="f341-cell"><label>PLACE</label><div class="f341-val" id="v341-place"></div></div>
+      </div>
+      <div class="f341-grid2">
+        <div class="f341-cell"><label>PRINTED NAME OF REPORTING INDIVIDUAL</label><div class="f341-val" id="v341-by"></div></div>
+        <div class="f341-cell"><label>SIGNATURE</label><div class="f341-val"></div></div>
+      </div>
+    </div>
+    <button id="f341-close" class="btn">Close</button>
+  </div>
+</div>
+
+<!-- ================= SAVE SESSION SHEET ================= -->
+<div id="export-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2>Save session</h2>
+    <p class="muted" id="export-sub"></p>
+    <label class="field"><span>What to save</span>
+      <select id="export-what">
+        <option value="missing">Missing only</option>
+        <option value="accounted">Accounted only</option>
+        <option value="all">Everyone</option>
+      </select>
+    </label>
+    <div class="sheet-btns">
+      <button id="export-pdf" class="btn primary big">🖨 PDF</button>
+      <button id="export-xlsx" class="btn big">📊 Excel</button>
+      <button id="export-copy" class="btn big">📋 Text</button>
+      <button id="save-just" class="btn big">💾 Just save</button>
+    </div>
+    <button id="export-close" class="btn">Close</button>
+  </div>
+</div>
+<div id="al-export-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2>📥 Export AL</h2>
+    <p class="muted">All ropes, red down to OJIT — color-coded.</p>
+    <div class="sheet-btns">
+      <button id="al-export-pdf-btn" class="btn primary big">🖨️ PDF</button>
+      <button id="al-export-xlsx-btn" class="btn big">📊 Excel</button>
+    </div>
+    <button id="al-export-close" class="btn">Close</button>
+  </div>
+</div>
+
+<!-- ================= CHANGE PASSWORD MODAL (top-right menu, all roles) ================= -->
+<div id="pw-self-modal" class="modal hidden">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pw-self-title">
+    <h2 id="pw-self-title">Change password</h2>
+    <p id="pw-forced-note" class="hidden" style="background:#1e3a8a;color:#fff;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 10px">You signed in with the temp password. Set your own password to continue — you can't use the app until you do.</p>
+    <p class="muted tiny">Signed in as <b id="pw-who"></b></p>
+    <label class="field"><span>Current password</span><input id="pw-cur" type="password" autocomplete="current-password" /></label>
+    <label class="field"><span>New password</span><input id="pw-new1" type="password" autocomplete="new-password" /></label>
+    <p class="muted tiny">Password rules: 8+ characters, one CAPITAL letter, one special symbol (e.g. !@#).</p>
+    <label class="field"><span>Confirm new password</span><input id="pw-new2" type="password" autocomplete="new-password" /></label>
+    <p id="pw-self-error" class="error hidden"></p>
+    <div class="sheet-btns">
+      <button id="pw-self-save" class="btn primary big">Save password</button>
+      <button id="pw-self-cancel" class="btn big">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= AIRMAN EDIT MODAL ================= -->
+<div id="airman-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="am-title">Edit airman</h2>
+    <label class="field"><span>Name</span><input id="am-name" placeholder="Last, First" autocomplete="off" /></label>
+    <label class="field"><span>Flight</span><select id="am-flight"></select></label>
+    <div class="row gap">
+      <label class="field grow"><span>Building</span><input id="am-building" placeholder="238" autocomplete="off" /></label>
+      <label class="field grow"><span>Room</span><input id="am-room" placeholder="123A" autocomplete="off" /></label>
+    </div>
+    <label class="field"><span>Rope — gives them a leader account</span><select id="am-rope"></select></label>
+    <label class="field"><span>Phase</span><select id="am-phase"></select></label>
+    <label class="field" id="am-graddate-wrap"><span>🎓 Grad date</span><input id="am-graddate" type="date" /></label>
+    <p id="am-error" class="error hidden"></p>
+    <div class="sheet-btns">
+      <button id="am-save" class="btn primary big">Save</button>
+      <button id="am-cancel" class="btn big">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<!-- ================= GENERIC CONFIRM (replaces native confirm()) ================= -->
+<div id="confirm-modal" class="modal hidden">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Are you sure?</h2>
+    <p class="muted" id="confirm-msg"></p>
+    <div class="sheet-btns">
+      <button id="confirm-yes" class="btn primary big">Yes</button>
+      <button id="confirm-no" class="btn big">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ADD TO HOME SCREEN (after setting a real password, phones only) ================= -->
+<div id="a2hs-modal" class="modal hidden">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="a2hs-title">
+    <h2 id="a2hs-title">📲 Add to your home screen?</h2>
+    <p class="muted" id="a2hs-msg">Add <b>315 Accountability Tracker</b> to your phone like an app — one tap to open, works offline.</p>
+    <div id="a2hs-ios" class="hidden">
+      <p class="muted tiny">iPhones can't install from a website automatically — it takes 3 taps:</p>
+      <ol class="muted tiny" style="padding-left:20px">
+        <li>Tap <b>Share</b> <span style="font-size:16px">⎙</span> at the bottom of Safari</li>
+        <li>Tap <b>Add to Home Screen</b></li>
+        <li>Tap <b>Add</b></li>
+      </ol>
+    </div>
+    <div class="sheet-btns">
+      <button id="a2hs-yes" class="btn primary big">Yes, add it</button>
+      <button id="a2hs-no" class="btn big">Not now</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ROSTER IMPORT PREVIEW ================= -->
+<div id="import-modal" class="modal hidden">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <h2 id="import-title">📥 Import preview</h2>
+    <p class="muted" id="import-sub"></p>
+    <div id="import-dupes" class="hidden">
+      <p class="muted tiny"><b>Skipped as duplicates</b> (already on the roster):</p>
+      <div id="import-dupe-list" class="tiny" style="max-height:160px;overflow-y:auto"></div>
+    </div>
+    <p id="import-error" class="error hidden"></p>
+    <div class="sheet-btns">
+      <button id="import-confirm" class="btn primary big">Import</button>
+      <button id="import-cancel" class="btn big">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="leader-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="lm-title">Edit leader</h2>
+    <label class="field"><span>Name</span><input id="lm-name" placeholder="Last, First" autocomplete="off" /></label>
+    <label class="field"><span>Username</span><input id="lm-username" placeholder="username" autocomplete="off" /></label>
+    <label class="field"><span>Flight</span><select id="lm-flight"></select></label>
+    <label class="field"><span>Phase</span><select id="lm-phase"></select></label>
+    <div class="row gap">
+      <label class="field grow"><span>Building</span><input id="lm-building" placeholder="238" autocomplete="off" /></label>
+      <label class="field grow"><span>Room</span><input id="lm-room" placeholder="123A" autocomplete="off" /></label>
+    </div>
+    <p id="lm-error" class="error hidden"></p>
+    <div class="sheet-btns">
+      <button id="lm-save" class="btn primary big">Save</button>
+      <button id="lm-cancel" class="btn big">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= RESET PASSWORD MODAL (admin: one tap -> temp password) ================= -->
+<div id="pw-reset-modal" class="modal hidden">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pw-reset-title">
+    <h2 id="pw-reset-title">Reset password</h2>
+    <p class="muted" id="pw-reset-sub">Reset this leader's password to the temp password?</p>
+    <p id="pw-reset-error" class="error hidden"></p>
+    <div class="sheet-btns">
+      <button id="pw-reset-save" class="btn primary big">Reset to temp password</button>
+      <button id="pw-reset-cancel" class="btn big">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print-only export document -->
+<div id="print-doc" class="print-only"></div>
+
+<!-- ================= INVITE MODAL ================= -->
+<div id="invite-modal" class="backdrop hidden">
+  <div class="modal-card">
+    <h3>📤 Invite a future AL</h3>
+    <p class="muted tiny">Share the app link — they'll request access from a red rope or MTL.</p>
+    <div id="invite-qr-wrap">
+      <div id="invite-qr"></div>
+      <p class="tiny muted">Scan to open the 315 Accountability Tracker website.</p>
+    </div>
+    <div class="row gap wrap" style="margin-top:10px">
+      <button id="invite-text-btn" class="btn">📋 Copy invite text</button>
+      <button id="invite-close" class="btn ghost">Close</button>
+    </div>
+    <p id="invite-error" class="error hidden"></p>
+  </div>
+</div>
+
+<script src="./qr.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
